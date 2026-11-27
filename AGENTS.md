@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Antigravity when working with code in this repository.
 
 ## What this is
 
@@ -59,7 +59,9 @@ The app can also be the recorder, reading BLE power meters over Web Bluetooth (`
 - `requestDevice()` needs a user gesture, so the Pair button is handled in JS, never through an observer in R. Custom message handlers must declare exactly one argument — Shiny checks arity and throws, and thrown inside `shiny:connected` that aborts the socket handler so the session renders nothing at all, with no R-side error to find.
 - The parser lives in `power-packet.js` with no browser globals in it precisely so `test-record.R` can run it under V8 (Suggests). The radio path has no automated test and cannot have one; `test-record.R` says so at the top and the vignette repeats it. Do not quietly add a mock that looks like coverage.
 
-**The recorder listens and never commands.** Driving the trainer from the page is technically available — FTMS (0x1826) sits alongside Cycling Power on the same connection and its control point takes a target-power write — and it was considered and rejected. There is no browser library to hand it to: the mature options (`incyclist-devices`) are Node-only through `serialport` and native ANT+ bindings, and the one well-shaped browser package (`@deancochran/ftms`) is codecs with no transport, which leaves the half where the bugs live. The training app or head unit already is that library. So the package emits a workout file and something else rides it; **do not add trainer control here** without revisiting that reasoning. Note `record.js` filters on `cycling_power` with no `optionalServices`, so FTMS is not reachable on the connections it makes — control would need a re-pair, not a patch.
+**The recorder listens and never commands (no home-grown device libraries).** This project is a measurement tool, and every line of device-protocol code cannot be tested without hardware. When a capability needs a device protocol, check whether a pre-built library or existing app already handles it before proposing to build it; if no usable dependency exists, hand off rather than writing protocol code here. Driving the trainer via FTMS (0x1826) was considered and rejected for that reason: the mature options (`incyclist-devices`) are Node-only through `serialport` and native ANT+ bindings, and `@deancochran/ftms` is codecs with no transport. So the package emits a workout file and a head unit or training app rides it; **do not add trainer control here** without revisiting that reasoning. Note `record.js` filters on `cycling_power` with no `optionalServices`, so FTMS is not reachable on the connections it makes — control would need a re-pair, not a patch.
+
+**Hardware pairing gotcha (Wahoo head units):** An ELEMNT head unit pairs with a Wahoo trainer over Bluetooth by default, which consumes the BLE connection the Record tab needs. Force the head unit to pair with the trainer over ANT+ FE-C so BLE stays free for Web Bluetooth recording.
 
 **The protocol is data** (`protocol.R`). `comparison_protocol()` returns one row per interval and is the single source for the table on the Record tab, the workout file `write_workout()` emits and the table in `vignette("recording_rides")` — change the session there, not in three places. Every block is justified by a named function's requirement, carried in the `why` column: the sync surges exist because `check_alignment()` collapses "clocks agree" and "not the same ride" into one `unresolved` status, so a *resolved* zero is the only evidence the recorder stamped correctly; the ladder runs up and back down because `level_dependence()` cannot otherwise separate a warming meter from a level-dependent one. The `mode` column is load-bearing: `"free"` blocks must not be ridden in erg, and the `.zwo` writer expresses that as `FreeRide` where the `.erg` format simply cannot.
 
@@ -67,8 +69,8 @@ The app can also be the recorder, reading BLE power meters over Web Bluetooth (`
 
 ## Conventions
 
-- Follow `~/.claude/rules/r-code-style.md`: native pipe, `<-`, snake_case, explicit `pkg::` prefixes in `R/`, `.groups = "drop"` in every `summarise()`, and minimal defensive coding. Errors are for genuine boundaries — an unreadable file, an impossible chain — not for guarding internal states.
-- Charts use `theme_minimal()` and the Okabe-Ito palette in `source_palette()`. Deliberately **not** `epitheme::theme_epi()`, despite the global data-viz rule: epitheme is not on CRAN and this package documents a public `install_github` route.
+- Follow `~/.gemini/config/rules/r-code-style.md`: native pipe, `<-`, snake_case, explicit `pkg::` prefixes in `R/`, `.groups = "drop"` in every `summarise()`, and minimal defensive coding. Errors are for genuine boundaries — an unreadable file, an impossible chain — not for guarding internal states.
+- Charts use `theme_minimal()` and the Okabe-Ito palette in `source_palette()`. Deliberately **not** `epitheme::theme_epi()`: epitheme is not on CRAN and this package documents a public `install_github` route.
 - `NAMESPACE` and `man/` are roxygen-generated; never hand-edit.
 - `.data` comes from `@importFrom rlang .data` in `cyclingpower-package.R`.
 
